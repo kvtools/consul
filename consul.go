@@ -128,6 +128,7 @@ func (s *Store) Put(_ context.Context, key string, value []byte, opts *store.Wri
 			if err == nil {
 				break
 			}
+
 			if retry == RenewSessionRetryMax {
 				return ErrSessionRenew
 			}
@@ -135,17 +136,23 @@ func (s *Store) Put(_ context.Context, key string, value []byte, opts *store.Wri
 	}
 
 	_, err := s.client.KV().Put(p, nil)
+
 	return err
 }
 
 // Delete a value at "key".
 func (s *Store) Delete(ctx context.Context, key string) error {
-	if _, err := s.Get(ctx, key, nil); err != nil {
+	_, err := s.Get(ctx, key, nil)
+	if err != nil {
 		return err
 	}
 
-	_, err := s.client.KV().Delete(normalize(key), nil)
-	return err
+	_, err = s.client.KV().Delete(normalize(key), nil)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // Exists checks that the key exists inside the store.
@@ -155,8 +162,10 @@ func (s *Store) Exists(ctx context.Context, key string, opts *store.ReadOptions)
 		if errors.Is(err, store.ErrKeyNotFound) {
 			return false, nil
 		}
+
 		return false, err
 	}
+
 	return true, nil
 }
 
@@ -176,6 +185,7 @@ func (s *Store) List(_ context.Context, directory string, opts *store.ReadOption
 	if err != nil {
 		return nil, err
 	}
+
 	if len(pairs) == 0 {
 		return nil, store.ErrKeyNotFound
 	}
@@ -186,6 +196,7 @@ func (s *Store) List(_ context.Context, directory string, opts *store.ReadOption
 		if pair.Key == directory {
 			continue
 		}
+
 		kv = append(kv, &store.KVPair{
 			Key:       pair.Key,
 			Value:     pair.Value,
@@ -198,12 +209,17 @@ func (s *Store) List(_ context.Context, directory string, opts *store.ReadOption
 
 // DeleteTree deletes a range of keys under a given directory.
 func (s *Store) DeleteTree(ctx context.Context, directory string) error {
-	if _, err := s.List(ctx, directory, nil); err != nil {
+	_, err := s.List(ctx, directory, nil)
+	if err != nil {
 		return err
 	}
 
-	_, err := s.client.KV().DeleteTree(normalize(directory), nil)
-	return err
+	_, err = s.client.KV().DeleteTree(normalize(directory), nil)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // Watch for changes on a "key".
@@ -239,6 +255,7 @@ func (s *Store) Watch(ctx context.Context, key string, _ *store.ReadOptions) (<-
 			if opts.WaitIndex == meta.LastIndex {
 				continue
 			}
+
 			opts.WaitIndex = meta.LastIndex
 
 			// Return the value to the channel.
@@ -268,6 +285,7 @@ func (s *Store) WatchTree(ctx context.Context, directory string, _ *store.ReadOp
 
 		// Use a wait time in order to check if we should quit from time to time.
 		opts := &api.QueryOptions{WaitTime: DefaultWatchWaitTime}
+
 		for {
 			// Check if we should quit.
 			select {
@@ -287,20 +305,24 @@ func (s *Store) WatchTree(ctx context.Context, directory string, _ *store.ReadOp
 			if opts.WaitIndex == meta.LastIndex {
 				continue
 			}
+
 			opts.WaitIndex = meta.LastIndex
 
 			// Return children KV pairs to the channel.
 			var kvPairs []*store.KVPair
+
 			for _, pair := range pairs {
 				if pair.Key == directory {
 					continue
 				}
+
 				kvPairs = append(kvPairs, &store.KVPair{
 					Key:       pair.Key,
 					Value:     pair.Value,
 					LastIndex: pair.ModifyIndex,
 				})
 			}
+
 			watchCh <- kvPairs
 		}
 	}()
@@ -345,6 +367,7 @@ func (s *Store) NewLock(ctx context.Context, key string, opts *store.LockOptions
 
 	// Place the session and renew chan on lock.
 	lockOpts.Session = session
+
 	if opts != nil {
 		lock.renewCh = opts.RenewLock
 	}
@@ -389,6 +412,7 @@ func (s *Store) renewLockSession(initialTTL string, id string, stopRenew chan st
 					// continue until the session gets destroyed explicitly or the session ttl times out.
 					continue
 				}
+
 				if entry == nil {
 					return
 				}
@@ -434,10 +458,12 @@ func (s *Store) AtomicPut(ctx context.Context, key string, value []byte, previou
 	if err != nil {
 		return false, nil, err
 	}
+
 	if !ok {
 		if previous == nil {
 			return false, nil, store.ErrKeyExists
 		}
+
 		return false, nil, store.ErrKeyModified
 	}
 
@@ -464,7 +490,8 @@ func (s *Store) AtomicDelete(ctx context.Context, key string, previous *store.KV
 		return false, err
 	}
 
-	if work, _, err := s.client.KV().DeleteCAS(p, nil); err != nil {
+	work, _, err := s.client.KV().DeleteCAS(p, nil)
+	if err != nil {
 		return false, err
 	} else if !work {
 		return false, store.ErrKeyModified
@@ -510,7 +537,11 @@ func (s *Store) renewSession(pair *api.KVPair, ttl time.Duration) error {
 	}
 
 	_, _, err = s.client.Session().Renew(session, nil)
-	return err
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // getActiveSession checks if the key already has a session attached.

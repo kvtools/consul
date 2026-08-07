@@ -37,17 +37,20 @@ linters:
     - godox
     - goheader
     - gomoddirectives
-    - gomodguard
+    - gomodguard_v2
     - goprintffuncname
     - gosec
     - govet
     - importas
     - ineffassign
+    - makezero
     - misspell
+    - modernize
     - nakedret
     - nestif
     - nilerr
     - noctx
+    - noinlineerr
     - nolintlint
     - predeclared
     - promlinter
@@ -61,7 +64,8 @@ linters:
     - usestdlibvars
     - wastedassign
     - whitespace
-    #    - makezero # TODO can be used in future. Required to check the current reported issues.
+    - wsl_v5
+#    - makezero # TODO can be used in future. Required to check the current reported issues.
 
   settings:
     depguard:
@@ -99,6 +103,9 @@ linters:
     godox:
       keywords:
         - FIXME
+    gosec:
+      excludes:
+        - G115
     govet:
       disable:
         - fieldalignment
