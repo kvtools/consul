@@ -394,7 +394,7 @@ func (s *Store) NewLock(ctx context.Context, key string, opts *store.LockOptions
 // it keeps trying to delete the session periodically until it can contact the store,
 // this ensures that the lock is not maintained indefinitely which ensures liveness
 // over safety for the lock when the store becomes unavailable.
-func (s *Store) renewLockSession(initialTTL string, id string, stopRenew chan struct{}, q *api.WriteOptions) {
+func (s *Store) renewLockSession(initialTTL, id string, stopRenew chan struct{}, q *api.WriteOptions) {
 	ttl, err := time.ParseDuration(initialTTL)
 	if err != nil {
 		return
